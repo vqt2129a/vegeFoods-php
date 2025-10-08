@@ -1,0 +1,242 @@
+-- Tạo database
+CREATE DATABASE vegefoods;
+
+-- Sử dụng database vừa tạo
+USE vegefoods;
+
+-- Tạo tài khoản và cấp quyền
+CREATE USER 'vegefoods'@'localhost' IDENTIFIED BY 'vegefoods1234';
+GRANT ALL PRIVILEGES ON vegefoods.* TO 'vegefoods'@'localhost' WITH GRANT OPTION;
+FLUSH PRIVILEGES;
+
+-- Tạo bảng LoaiSanPham
+CREATE TABLE LoaiSanPham (
+    MaLoaiSanPham INT AUTO_INCREMENT PRIMARY KEY,
+    TenLoaiSanPham VARCHAR(50) NOT NULL
+);
+
+-- Tạo bảng NguoiDung
+CREATE TABLE NguoiDung (
+    MaNguoiDung INT AUTO_INCREMENT PRIMARY KEY,
+    HoTen VARCHAR(100) NOT NULL,
+    TaiKhoan VARCHAR(50) NOT NULL UNIQUE,
+    MatKhau VARCHAR(255) NOT NULL,
+    Email VARCHAR(100),
+    DiaChi TEXT,
+    DienThoai VARCHAR(15),
+    NgaySinh DATE,
+    LoaiTaiKhoan ENUM('khach_hang', 'admin') NOT NULL -- Khách hàng hoặc admin
+);
+
+-- Tạo bảng liên hệ
+CREATE TABLE LienHe (
+    MaLienHe INT AUTO_INCREMENT PRIMARY KEY,  -- Khóa chính tự động tăng cho mỗi liên hệ
+    MaNguoiDung INT,                          -- Mã người dùng (khóa ngoại từ bảng NguoiDung)
+    HoTen VARCHAR(100) NOT NULL,              -- Họ tên người liên hệ
+    Email VARCHAR(100) NOT NULL,              -- Email của người liên hệ
+    LoiNhan TEXT NOT NULL,                    -- Lời nhắn từ người liên hệ
+    NgayLienHe DATETIME DEFAULT CURRENT_TIMESTAMP, -- Ngày và giờ gửi liên hệ
+
+    -- Khóa ngoại tham chiếu đến bảng NguoiDung để liên kết với người dùng (nếu có)
+    CONSTRAINT fk_nguoi_dung FOREIGN KEY (MaNguoiDung) REFERENCES NguoiDung(MaNguoiDung)
+);
+
+-- Tạo bảng SanPham
+CREATE TABLE SanPham (
+    MaSanPham INT AUTO_INCREMENT PRIMARY KEY,  -- Mã sản phẩm (Khóa chính tự động tăng)
+    TenSanPham VARCHAR(100) NOT NULL,          -- Tên sản phẩm
+    hinhanh VARCHAR(255) NOT NULL,              -- Hình ảnh sản phẩm
+    MoTa TEXT,                                  -- Mô tả sản phẩm
+    Gia DECIMAL(10, 2) NOT NULL,                -- Giá sản phẩm
+    SoLuong INT NOT NULL,                       -- Số lượng sản phẩm
+    SoLuongDaBan INT DEFAULT 0,                 -- Số lượng đã bán
+    CanNang DECIMAL(10, 2),                     -- Cân nặng sản phẩm (VD: 500.00 g hoặc 1.5 kg)
+    NoiXuatXu VARCHAR(100),                     -- Nơi xuất xứ của sản phẩm (VD: Việt Nam, Nhật Bản)
+    ChatLuong VARCHAR(50),                      -- Chất lượng sản phẩm (VD: Cao cấp, Thường, ... )
+    TrongLuongToiThieu DECIMAL(10, 2),           -- Trọng lượng tối thiểu (VD: 100 g)
+    MaLoaiSanPham INT,
+    CONSTRAINT fk_loai_san_pham FOREIGN KEY (MaLoaiSanPham) REFERENCES LoaiSanPham(MaLoaiSanPham)
+);
+
+-- Tạo bảng HinhAnhSanPham
+CREATE TABLE HinhAnhSanPham (
+    MaHinhAnh INT AUTO_INCREMENT PRIMARY KEY, -- Khóa chính cho mỗi hình ảnh
+    MaSanPham INT NOT NULL, -- Mã sản phẩm (liên kết với bảng SanPham)
+    HinhAnh VARCHAR(255) NOT NULL, -- Đường dẫn hoặc tên tệp hình ảnh
+    TenSanPham VARCHAR(100), -- Tên sản phẩm (tùy chọn nếu muốn lưu riêng cho từng hình ảnh)
+    CONSTRAINT fk_hinhanh_sanpham FOREIGN KEY (MaSanPham) REFERENCES SanPham(MaSanPham) -- Khóa ngoại đến bảng SanPham
+);
+
+
+-- Tạo bảng GiamGia
+CREATE TABLE GiamGia (
+    MaGiamGia VARCHAR(20) PRIMARY KEY, -- Mã giảm giá (ví dụ: "DISCOUNT20")
+    discount_type ENUM('fixed', 'percentage'), -- 'fixed' cho giảm giá cố định, 'percentage' cho giảm giá phần trăm
+    discount_value DECIMAL(10, 2), -- Giá trị giảm giá (20$ hoặc 20%)
+    start_date DATE, -- Ngày bắt đầu chương trình giảm giá
+    end_date DATE, -- Ngày kết thúc chương trình giảm giá
+    MaSanPham INT, -- Sản phẩm áp dụng giảm giá, NULL nếu giảm giá cho toàn bộ đơn hàng
+    CONSTRAINT fk_product FOREIGN KEY (MaSanPham) REFERENCES SanPham(MaSanPham)
+);
+
+-- Tạo bảng MienPhiVanChuyen
+CREATE TABLE MienPhiVanChuyen (
+    MaMienPhiVanChuyen INT AUTO_INCREMENT PRIMARY KEY,
+    free_shipping_type ENUM('fixed', 'category', 'order'), -- Loại giao hàng miễn phí: 'fixed' (cho đơn hàng cụ thể), 'category' (cho sản phẩm trong danh mục), 'order' (cho đơn hàng tổng)
+    start_date DATE, -- Ngày bắt đầu chương trình giao hàng miễn phí
+    end_date DATE, -- Ngày kết thúc chương trình giao hàng miễn phí
+    min_order_value DECIMAL(10, 2), -- Giá trị đơn hàng tối thiểu để áp dụng giao hàng miễn phí, NULL nếu không có điều kiện này
+    category_id INT, -- Nếu giao hàng miễn phí áp dụng cho sản phẩm thuộc một danh mục cụ thể
+    MaSanPham INT, -- Nếu giao hàng miễn phí chỉ áp dụng cho sản phẩm cụ thể
+    FOREIGN KEY (category_id) REFERENCES LoaiSanPham(MaLoaiSanPham),
+    FOREIGN KEY (MaSanPham) REFERENCES SanPham(MaSanPham)
+);
+
+-- Tạo bảng DonDatHang
+CREATE TABLE DonDatHang (
+    MaDonDatHang INT AUTO_INCREMENT PRIMARY KEY,
+    MaNguoiDung INT, -- Mã người dùng (Khách hàng)
+    DaThanhToan BOOLEAN NOT NULL DEFAULT FALSE, -- Đã thanh toán hay chưa
+    TinhTrangGiaoHang ENUM('chua_giao', 'da_giao', 'huy') NOT NULL DEFAULT 'chua_giao', -- Tình trạng giao hàng
+    NgayDat DATE NOT NULL, -- Ngày đặt hàng
+    NgayGiao DATE, -- Ngày giao hàng
+    FOREIGN KEY (MaNguoiDung) REFERENCES NguoiDung(MaNguoiDung)
+);
+
+-- Tạo bảng ChiTietDatHang
+CREATE TABLE ChiTietDatHang (
+    MaChiTiet INT AUTO_INCREMENT PRIMARY KEY,   -- Khóa chính tự động tăng cho từng chi tiết đơn đặt hàng
+    MaDonDatHang INT NOT NULL,                  -- Mã đơn đặt hàng, liên kết với bảng DonDatHang
+    MaSanPham INT NOT NULL,                     -- Mã sản phẩm, liên kết với bảng SanPham
+    SoLuong INT NOT NULL,                       -- Số lượng sản phẩm trong đơn hàng
+    DonGia DECIMAL(10, 2) NOT NULL,             -- Đơn giá của sản phẩm
+    CONSTRAINT fk_don_dat_hang FOREIGN KEY (MaDonDatHang) REFERENCES DonDatHang(MaDonDatHang),
+    CONSTRAINT fk_san_pham FOREIGN KEY (MaSanPham) REFERENCES SanPham(MaSanPham)
+);
+
+
+-- Tạo bảng Slider
+CREATE TABLE Slider (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    hinhanh VARCHAR(255) NOT NULL, -- Đường dẫn hoặc tên tệp hình ảnh
+    mota TEXT, -- Mô tả cho slider
+    trangthai ENUM('active', 'inactive') NOT NULL DEFAULT 'active' -- Trạng thái slider: 'active' hoặc 'inactive'
+);
+
+-- Tạo bảng Feedback
+CREATE TABLE Feedback (
+    id INT AUTO_INCREMENT PRIMARY KEY,  -- Khóa chính, tự động tăng
+    HoTen VARCHAR(100) NOT NULL,          -- Tên người gửi feedback
+    Email VARCHAR(100) NOT NULL,        -- Email người gửi feedback
+    Review TEXT,                        -- Nội dung review (nhận xét)
+    Rate INT CHECK (Rate BETWEEN 1 AND 5), -- Đánh giá từ 1 đến 5
+    MaSanPham INT NOT NULL,             -- Mã sản phẩm, NOT NULL để bảo vệ khóa ngoại
+    MaNguoiDung INT NOT NULL,           -- Mã người dùng, NOT NULL để bảo vệ khóa ngoại
+    NgayFeedback DATETIME DEFAULT CURRENT_TIMESTAMP, -- Ngày và giờ gửi feedback
+    -- Tạo các chỉ mục cho khóa ngoại
+    INDEX idx_MaSanPham (MaSanPham),
+    INDEX idx_MaNguoiDung (MaNguoiDung),
+    CONSTRAINT fk_feedback_product FOREIGN KEY (MaSanPham) REFERENCES SanPham(MaSanPham), 
+    CONSTRAINT fk_feedback_user FOREIGN KEY (MaNguoiDung) REFERENCES NguoiDung(MaNguoiDung) 
+);
+
+
+-- Thêm dữ liệu vào bảng NguoiDung
+INSERT INTO NguoiDung (HoTen, TaiKhoan, MatKhau, Email, DiaChi, DienThoai, NgaySinh, LoaiTaiKhoan)
+VALUES
+('Trọng', 'alice', 'password123', 'alice@example.com', 'Hà Nội', '1234567890', '1990-01-01', 'khach_hang'),
+('Thành', 'bob', 'password123', 'bob@example.com', 'TP.HCM', '0987654321', '1992-02-02', 'khach_hang'),
+('Hào', 'charlie', 'password123', 'charlie@example.com', 'Đà Nẵng', '0912345678', '1994-03-03', 'khach_hang'),
+('Tài', 'Tai7504', 'Tai7504', 'taibeo998765@gmail.com', 'Đà Nẵng', '0912345668', '1994-04-03', 'khach_hang');
+
+
+
+-- Thêm loại sản phẩm 
+INSERT INTO LoaiSanPham (TenLoaiSanPham)
+VALUES
+('Trái cây'),
+('Rau củ quả');
+
+-- Thêm dữ liệu vào bảng SanPham
+INSERT INTO `sanpham` (`MaSanPham`, `TenSanPham`, `hinhanh`, `MoTa`, `Gia`, `SoLuong`, `SoLuongDaBan`, `CanNang`, `NoiXuatXu`, `ChatLuong`, `TrongLuongToiThieu`, `MaLoaiSanPham`) VALUES
+(1, 'Cam', 'fruite-item-1.jpg', 'Cam hữu cơ tươi ngon', 6.00, 150, 3, 0.30, 'Tây Ban Nha', 'Thường', 0.15, 1),
+(2, 'Quả mâm xôi', 'fruite-item-2.jpg', 'Mâm xôi tươi ngon', 5.50, 100, 5, 0.25, 'Mỹ', 'Cao cấp', 0.10, 1),
+(3, 'Chuối chín', 'fruite-item-3.jpg', 'Chuối tươi chín mọng', 3.50, 250, 8, 0.30, 'Việt Nam', 'Thường', 0.10, 1),
+(4, 'Quả hồng', 'fruite-item-4.jpg', 'Quả hồng tươi ngọt ngào', 4.50, 200, 7, 0.20, 'Mỹ', 'Cao cấp', 0.10, 1),
+(5, 'Nho Mỹ', 'fruite-item-5.jpg', 'Nho tươi ngon, xuất xứ từ Đà Lạt', 7.00, 120, 10, 1.20, 'Canada', 'Cao cấp', 0.50, 1),
+(6, 'Cà chua', 'vegetable-item-1.jpg', 'Cà chua tươi ngon, nguồn gốc từ nông sản Việt Nam', 3.00, 150, 5, 0.20, 'Việt Nam', 'Thường', 0.15, 2),
+(7, 'Bông cải', 'vegetable-item-2.jpg', 'Bông cải tươi xanh, nguồn gốc từ nông sản Việt Nam', 4.00, 120, 6, 0.25, 'Việt Nam', 'Cao cấp', 0.20, 2),
+(8, 'Ớt chuông', 'vegetable-item-4.jpg', 'Ớt chuông tươi, sản xuất tại Hà Nội', 5.00, 200, 10, 0.30, 'Việt Nam', 'Thường', 0.25, 2),
+(9, 'Khoai tây', 'vegetable-item-5.jpg', 'Khoai tây hữu cơ, không hóa chất', 6.50, 100, 8, 0.50, 'Việt Nam', 'Cao cấp', 0.30, 2),
+(10, 'Rau mùi', 'vegetable-item-6.jpg', 'Rau mùi, xuất xứ từ Đà Lạt', 4.50, 80, 5, 0.30, 'Việt Nam', 'Thường', 0.20, 2),
+(11, 'Táo', 'fruite-item-7.jpg', 'Táo tươi ngon', 9.00, 150, 3, 0.30, 'Trung Quốc', 'Thường', 0.15, 1),
+(12, 'Kiwi', 'fruite-item-8.jpg', 'Kiwi tươi ngon', 9.00, 150, 3, 0.30, 'Trung Quốc', 'Thường', 0.18, 1),
+(13, 'Xoài', 'fruite-item-9.jpg', 'Xoài xanh', 9.00, 150, 3, 0.30, 'Việt Nam', 'Thường', 0.15, 1),
+(14, 'Dưa hấu', 'fruite-item-10.jpg', 'Giàu nước, thường được ăn trong mùa hè.', 9.00, 150, 3, 0.30, 'Việt Nam', 'Thường', 0.15, 1),
+(15, 'Ổi', 'fruite-item-11.jpg', 'Giàu vitamin và chất xơ', 9.00, 150, 3, 0.30, 'Trung Quốc', 'Thường', 0.15, 1),
+(16, 'Mận', 'fruite-item-12.jpg', 'Mận Hà Nội', 9.00, 150, 3, 0.30, 'Việt Nam', 'Thường', 0.10, 1),
+(17, 'Đào', 'fruite-item-13.jpg', 'Tươi ngon', 6.00, 150, 3, 0.30, 'Trung Quốc', 'Thường', 0.40, 1),
+(18, 'Bơ', 'fruite-item-14.jpg', 'Chứa nhiều chất béo lành mạnh và vitamin E', 6.00, 150, 3, 0.30, 'Việt Nam', 'Thường', 0.40, 1),
+(19, 'Lê', 'fruite-item-15.jpg', 'Ngọt và giòn, tốt cho tiêu hóa', 3.00, 150, 3, 0.30, 'Trung Quốc', 'Thường', 0.40, 1),
+(20, 'Cherry', 'fruite-item-16.jpg', 'Ngọt, chứa nhiều chất chống oxy hóa', 11.00, 150, 3, 0.30, 'Trung Quốc', 'Thường', 0.40, 1),
+(21, 'Dâu tây', 'fruite-item-17.jpg', 'chứa nhiều vitamin C và mangan', 5.40, 150, 3, 0.30, 'Trung Quốc', 'Thường', 0.40, 1),
+(22, 'Bưởi', 'fruite-item-18.jpg', 'Giàu vitamin C và chất xơ', 3.25, 150, 3, 0.30, 'Việt Nam', 'Thường', 0.40, 1),
+(23, 'Thanh Long', 'fruite-item-19.jpg', 'Nhiều vitamin và khoáng chất, giúp làm đẹp da.', 3.25, 150, 3, 0.30, 'Việt Nam', 'Thường', 0.40, 1),
+(24, 'Quả Hồng', 'fruite-item-20.jpg', 'Ngọt, có chứa nhiều chất dinh dưỡng và chất chống oxy hóa.', 6.00, 150, 3, 0.30, 'Trung Quốc', 'Thường', 0.15, 1),
+(25, 'Quả lưu', 'fruite-item-21.jpg', ' Chứa nhiều chất chống oxy hóa, tốt cho tim mạch', 3.00, 150, 3, 0.30, 'Trung Quốc', 'Thường', 0.15, 1),
+(26, 'Đu đủ', 'fruite-item-22.jpg', ' Giàu vitamin A và enzyme giúp tiêu hóa.', 5.50, 150, 3, 0.30, 'Việt Nam', 'Thường', 0.15, 1),
+(28, 'Rau muống', 'vegetable-item-7.jpg', 'Rau muống tươi ngon, nguồn gốc từ nông sản Việt Nam', 3.00, 150, 5, 0.20, 'Việt Nam', 'Thường', 0.15, 2),
+(29, 'Cà rốt', 'vegetable-item-8.jpg', 'Nguồn giàu beta-carotene, tốt cho thị lực.', 1.30, 150, 5, 0.20, 'Việt Nam', 'Thường', 0.15, 2),
+(30, 'Xà lách', 'vegetable-item-9.jpg', 'Giàu vitamin C và folate, giúp tăng cường hệ miễn dịch.', 1.30, 150, 5, 0.20, 'Việt Nam', 'Thường', 0.15, 2),
+(31, 'Rau dền', 'vegetable-item-10.jpg', 'Giàu chất xơ, vitamin A và C, tốt cho hệ tiêu hóa và sức khỏe da.', 1.00, 150, 5, 0.20, 'Việt Nam', 'Thường', 0.15, 2),
+(33, 'Ngò rí', 'vegetable-item-11.jpg', 'Có tính kháng khuẩn và kháng viêm, tốt cho hệ tiêu hóa.', 2.20, 150, 5, 0.20, 'Việt Nam', 'Thường', 0.15, 2),
+(34, 'Rau ngót', 'vegetable-item-12.jpg', 'Giàu vitamin A, C và khoáng chất, tốt cho da và hệ miễn dịch.', 1.25, 150, 5, 0.20, 'Việt Nam', 'Thường', 0.15, 2),
+(35, 'Su hào', 'vegetable-item-13.jpg', 'Có tính chất giải độc và tốt cho tiêu hóa.', 1.25, 150, 5, 0.20, 'Việt Nam', 'Thường', 0.15, 2),
+(36, 'Rau chân vịt', 'vegetable-item-14.jpg', 'Chứa nhiều chất chống oxy hóa, giúp bảo vệ tế bào.', 1.25, 150, 5, 0.20, 'Việt Nam', 'Thường', 0.15, 2),
+(37, 'Rau bí', 'vegetable-item-15.jpg', 'Giàu vitamin A, C và chất xơ, hỗ trợ hệ tiêu hóa', 1.25, 150, 5, 0.20, 'Việt Nam', 'Thường', 0.15, 2),
+(38, 'Rau đay', 'vegetable-item-16.jpg', 'Giúp cải thiện tình trạng khô da.', 1.25, 150, 5, 0.20, 'Việt Nam', 'Thường', 0.15, 2);
+
+-- Thêm dữ lieu vào bảng HinhAnhSanPham
+INSERT INTO HinhAnhSanPham (MaSanPham, HinhAnh, TenSanPham) VALUES
+(1, 'cam-01.jpg', 'Cam'),
+(1, 'cam-02.jpg', 'Cam'),
+(1, 'cam-03.jpg', 'Cam'),
+(1, 'cam-04.jpg', 'Cam'),
+(5, 'nho-01.jpg', 'Nho'),
+(5, 'nho-02.jpg', 'Nho'),
+(5, 'nho-03.jpg', 'Nho'),
+(5, 'nho-04.jpg', 'Nho');
+
+
+-- Thêm dữ liệu vào bảng GiamGia
+INSERT INTO GiamGia (MaGiamGia, discount_type, discount_value, start_date, end_date, MaSanPham)
+VALUES
+('DISCOUNT10', 'percentage', 10, '2024-10-01', '2024-10-31', 1),
+('DISCOUNT20', 'fixed', 20, '2024-10-01', '2024-10-31', 2),
+('DISCOUNT15', 'percentage', 15, '2024-10-01', '2024-10-31', 3);
+
+-- Thêm dữ liệu vào bảng MienPhiVanChuyen
+INSERT INTO MienPhiVanChuyen (free_shipping_type, start_date, end_date, min_order_value, category_id, MaSanPham)
+VALUES
+('fixed', '2024-10-01', '2024-10-31', 100.00, 1, 5),
+('category', '2024-10-01', '2024-10-31', 1, 2, 6),
+('order', '2024-10-01', '2024-10-31', 50.00, 2, 7);
+
+-- Thêm dữ liệu vào bảng Slider
+INSERT INTO Slider (hinhanh, mota, trangthai)
+VALUES
+('hero-img-1.png', 'Trái Cây', 'active'),
+('hero-img-2.jpg', 'Rau Củ Quả', 'active');
+
+-- Thêm dữ liệu vào bảng Feedback
+INSERT INTO Feedback (HoTen, Email, Review, Rate, MaSanPham, MaNguoiDung)
+VALUES
+('Trọng', 'alice@example.com', 'Thực phẩm sạch', 5, 1, 1),
+('Thành', 'bob@example.com', 'Chất lượng ok mà mắc', 4, 2, 2),
+('Hào', 'charlie@example.com', 'Dở nha', 2, 2, 3);
+
+
+
+
+
+
